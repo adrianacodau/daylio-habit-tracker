@@ -1,6 +1,13 @@
 import { useState } from "react";
 
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import { dayColors, fontSize, radius, spacing } from "../constants/daylioTheme";
 
@@ -27,12 +34,35 @@ export default function HomeScreen() {
     tasks,
     completedTasks,
     dailyProgress,
+    isLoading,
     addTask,
     toggleTask,
     toggleSubtask,
     deleteTask,
   } = useTasks();
+  if (isLoading) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          justifyContent: "center",
+          alignItems: "center",
+          backgroundColor: dayColors.background,
+        }}
+      >
+        <ActivityIndicator size="large" color={dayColors.primary} />
 
+        <Text
+          style={{
+            marginTop: spacing.md,
+            color: dayColors.textSecondary,
+          }}
+        >
+          Loading your goals...
+        </Text>
+      </View>
+    );
+  }
   return (
     <View style={styles.container}>
       <ScrollView

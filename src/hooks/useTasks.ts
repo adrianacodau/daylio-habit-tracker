@@ -1,10 +1,61 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Alert } from "react-native";
 
-import { initialTasks } from "../data/initialTasks";
 import type { Task, TaskPeriod } from "../types/task";
 
+import {
+  deleteTask as deleteTaskFromDatabase,
+  getTasks,
+  insertTask,
+  seedInitialTasks,
+  updateTask,
+} from "../database/taskRepository";
+
 export default function useTasks() {
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const operationQueue = useRef<Promise<void>>(Promise.resolve());
+
+  // Load tasks from SQLite when the application starts
+  useEffect(() => {
+    const loadTasks = async () => {
+      try {
+        await seedInitialTasks();
+
+        const savedTasks = await getTasks();
+
+        setTasks(savedTasks);
+      } catch (error) {
+        console.error("Error loading tasks:", error);
+
+        Alert.alert("Error", "Could not load your tasks.");
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    loadTasks();
+  }, []);
+
+  // Execute database operations sequentially
+  const runOperation = (operation: () => Promise<void>) => {
+    operationQueue.current = operationQueue.current
+      .then(async () => {
+        await operation();
+
+        const savedTasks = await getTasks();
+
+        setTasks(savedTasks);
+      })
+      .catch((error) => {
+        console.error("Database operation failed:", error);
+
+        Alert.alert("Error", "Could not save your changes.");
+      });
+
+    return operationQueue.current;
+  };
 
   // Add a new task
   const addTask = (
@@ -13,11 +64,11 @@ export default function useTasks() {
     period: TaskPeriod,
     subtaskTitles: string[],
   ) => {
-    if (!title.trim()) {
+    if (!title.trim() || isLoading) {
       return;
     }
 
-    const taskId = Date.now().toString();
+    const taskId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
     const newTask: Task = {
       id: taskId,
@@ -25,6 +76,7 @@ export default function useTasks() {
       icon,
       period,
       completed: false,
+
       subtasks: subtaskTitles
         .filter((title) => title.trim() !== "")
         .map((title, index) => ({
@@ -34,62 +86,88 @@ export default function useTasks() {
         })),
     };
 
-    setTasks((previousTasks) => [...previousTasks, newTask]);
+    return runOperation(async () => {
+      await insertTask(newTask);
+    });
   };
 
   // Complete or uncomplete a task
   const toggleTask = (taskId: string) => {
-    setTasks((previousTasks) =>
-      previousTasks.map((task) => {
-        if (task.id !== taskId) {
-          return task;
-        }
+    if (isLoading) {
+      return;
+    }
 
-        const completed = !task.completed;
+    return runOperation(async () => {
+      const savedTasks = await getTasks();
 
-        return {
-          ...task,
+      const task = savedTasks.find((task) => task.id === taskId);
+
+      if (!task) {
+        return;
+      }
+
+      const completed = !task.completed;
+
+      const updatedTask: Task = {
+        ...task,
+        completed,
+
+        subtasks: task.subtasks.map((subtask) => ({
+          ...subtask,
           completed,
-          subtasks: task.subtasks.map((subtask) => ({
-            ...subtask,
-            completed,
-          })),
-        };
-      }),
-    );
+        })),
+      };
+
+      await updateTask(updatedTask);
+    });
   };
 
   // Complete or uncomplete a subtask
   const toggleSubtask = (taskId: string, subtaskId: string) => {
-    setTasks((previousTasks) =>
-      previousTasks.map((task) => {
-        if (task.id !== taskId) {
-          return task;
-        }
+    if (isLoading) {
+      return;
+    }
 
-        const updatedSubtasks = task.subtasks.map((subtask) =>
-          subtask.id === subtaskId
-            ? {
-                ...subtask,
-                completed: !subtask.completed,
-              }
-            : subtask,
-        );
+    return runOperation(async () => {
+      const savedTasks = await getTasks();
 
-        return {
-          ...task,
-          subtasks: updatedSubtasks,
-          completed: updatedSubtasks.every((subtask) => subtask.completed),
-        };
-      }),
-    );
+      const task = savedTasks.find((task) => task.id === taskId);
+
+      if (!task) {
+        return;
+      }
+
+      const updatedSubtasks = task.subtasks.map((subtask) =>
+        subtask.id === subtaskId
+          ? {
+              ...subtask,
+              completed: !subtask.completed,
+            }
+          : subtask,
+      );
+
+      const updatedTask: Task = {
+        ...task,
+        subtasks: updatedSubtasks,
+
+        completed:
+          updatedSubtasks.length > 0 &&
+          updatedSubtasks.every((subtask) => subtask.completed),
+      };
+
+      await updateTask(updatedTask);
+    });
   };
 
-  // Delete a task
+  // Delete a task permanently
   const deleteTask = (taskId: string) => {
-    setTasks((previousTasks) =>
-      previousTasks.filter((task) => task.id !== taskId),
-    );
+    if (isLoading) {
+      return;
+    }
+
+    return runOperation(async () => {
+      await deleteTaskFromDatabase(taskId);
+    });
   };
 
   // Calculate daily progress
@@ -102,6 +180,7 @@ export default function useTasks() {
     tasks,
     completedTasks,
     dailyProgress,
+    isLoading,
     addTask,
     toggleTask,
     toggleSubtask,
