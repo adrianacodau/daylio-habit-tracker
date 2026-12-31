@@ -54,6 +54,11 @@ async function initializeDatabase(): Promise<SQLite.SQLiteDatabase> {
       value TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key TEXT PRIMARY KEY NOT NULL,
+      value TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS game_progress (
       id INTEGER PRIMARY KEY CHECK (id = 1),
 
