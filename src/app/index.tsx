@@ -7,10 +7,10 @@ import { dayColors, fontSize, radius, spacing } from "../constants/daylioTheme";
 import type { TaskPeriod } from "../types/task";
 
 import AddTaskModal from "../components/AddTaskModal";
+import HomeHeader from "../components/HomeHeader";
 import ProgressBar from "../components/ProgressBar";
 import TaskCard from "../components/TaskCard";
 import useTasks from "../hooks/useTasks";
-
 const periods: TaskPeriod[] = ["Morning", "Afternoon", "Evening"];
 
 const periodIcons = {
@@ -40,11 +40,9 @@ export default function HomeScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.logo}>dayliO 🐧</Text>
+        <HomeHeader />
 
-        <Text style={styles.title}>My Tasks</Text>
-
-        <Text style={styles.subtitle}>Small steps, meaningful progress.</Text>
+        <Text style={styles.title}>Today's Goals</Text>
 
         <View style={styles.progressCard}>
           <View style={styles.progressHeader}>
@@ -149,6 +147,7 @@ const styles = StyleSheet.create({
     fontSize: fontSize.xl,
     fontWeight: "bold",
     color: dayColors.text,
+    marginBottom: spacing.md,
   },
 
   subtitle: {
