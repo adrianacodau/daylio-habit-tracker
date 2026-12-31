@@ -1,17 +1,23 @@
 import { StyleSheet, View } from "react-native";
-import { dayColors, radius } from "../constants/daylioTheme";
+
+import { radius } from "../constants/daylioTheme";
+import { useTheme } from "../context/ThemeContext";
 
 interface ProgressBarProps {
   progress: number;
   height?: number;
   trackColor?: string;
+  fillColor?: string;
 }
 
 export default function ProgressBar({
   progress,
   height = 8,
-  trackColor = dayColors.secondary,
+  trackColor,
+  fillColor,
 }: ProgressBarProps) {
+  const { colors, isNight } = useTheme();
+
   const safeProgress = Math.max(0, Math.min(progress, 100));
 
   return (
@@ -20,11 +26,20 @@ export default function ProgressBar({
         styles.track,
         {
           height,
-          backgroundColor: trackColor,
+          backgroundColor: trackColor ?? colors.secondary,
         },
       ]}
     >
-      <View style={[styles.fill, { width: `${safeProgress}%` }]} />
+      <View
+        style={[
+          styles.fill,
+          {
+            width: `${safeProgress}%`,
+            backgroundColor:
+              fillColor ?? (isNight ? colors.primary : colors.accent),
+          },
+        ]}
+      />
     </View>
   );
 }
@@ -38,7 +53,6 @@ const styles = StyleSheet.create({
 
   fill: {
     height: "100%",
-    backgroundColor: dayColors.accent,
     borderRadius: radius.round,
   },
 });

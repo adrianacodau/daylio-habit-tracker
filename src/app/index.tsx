@@ -1,5 +1,4 @@
-import { useState } from "react";
-
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -8,16 +7,22 @@ import {
   Text,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { dayColors, fontSize, radius, spacing } from "../constants/daylioTheme";
+
+import { useTheme } from "../context/ThemeContext";
 
 import type { TaskPeriod } from "../types/task";
 
 import AddTaskModal from "../components/AddTaskModal";
 import HomeHeader from "../components/HomeHeader";
+import LevelCelebration from "../components/LevelCelebration";
 import ProgressBar from "../components/ProgressBar";
 import TaskCard from "../components/TaskCard";
+import useGame from "../hooks/useGame";
 import useTasks from "../hooks/useTasks";
+
 const periods: TaskPeriod[] = ["Morning", "Afternoon", "Evening"];
 
 const periodIcons = {
@@ -27,53 +32,100 @@ const periodIcons = {
 };
 
 export default function HomeScreen() {
-  // NEW: Controls the visibility of the modal
+  // Active application theme
+  const { colors, isNight } = useTheme();
+
+  const styles = createStyles(colors, isNight);
+
   const [isModalVisible, setIsModalVisible] = useState(false);
 
+  const [showCelebration, setShowCelebration] = useState(false);
+
+  const previousLevel = useRef<number | null>(null);
+
+  // Load game progress
+  const {
+    gameProgress,
+    isLoading: isGameLoading,
+    refreshGameProgress,
+  } = useGame();
+
+  // Load tasks and refresh game progress after changes
   const {
     tasks,
     completedTasks,
     dailyProgress,
-    isLoading,
+    isLoading: isTasksLoading,
     addTask,
     toggleTask,
     toggleSubtask,
     deleteTask,
-  } = useTasks();
-  if (isLoading) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          justifyContent: "center",
-          alignItems: "center",
-          backgroundColor: dayColors.background,
-        }}
-      >
-        <ActivityIndicator size="large" color={dayColors.primary} />
+  } = useTasks(refreshGameProgress);
 
-        <Text
-          style={{
-            marginTop: spacing.md,
-            color: dayColors.textSecondary,
-          }}
-        >
-          Loading your goals...
-        </Text>
+  // Celebrate when the player reaches a new level
+  useEffect(() => {
+    if (!gameProgress) {
+      return;
+    }
+
+    if (previousLevel.current === null) {
+      previousLevel.current = gameProgress.level;
+      return;
+    }
+
+    if (gameProgress.level > previousLevel.current) {
+      setShowCelebration(true);
+    }
+
+    previousLevel.current = gameProgress.level;
+  }, [gameProgress]);
+
+  // Wait for tasks and game progress
+  if (isTasksLoading || isGameLoading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={colors.primary} />
+
+        <Text style={styles.loadingText}>Loading your Arctic adventure...</Text>
       </View>
     );
   }
+
+  // Handle game progress loading errors
+  if (!gameProgress) {
+    return (
+      <View style={styles.loadingContainer}>
+        <Text style={styles.loadingText}>
+          Could not load your game progress.
+        </Text>
+
+        <Pressable
+          style={styles.addButton}
+          onPress={() => {
+            refreshGameProgress().catch((error) => {
+              console.error("Could not reload progress:", error);
+            });
+          }}
+        >
+          <Text style={styles.addButtonText}>Try again</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <HomeHeader />
+        {/* Dynamic game progress */}
+        <HomeHeader gameProgress={gameProgress} />
 
         <Text style={styles.title}>Today's Goals</Text>
 
+        {/* Daily progress */}
         <View style={styles.progressCard}>
           <View style={styles.progressHeader}>
             <Text style={styles.progressTitle}>Daily progress</Text>
@@ -83,10 +135,7 @@ export default function HomeScreen() {
             </Text>
           </View>
 
-          <ProgressBar
-            progress={dailyProgress}
-            trackColor={dayColors.surface}
-          />
+          <ProgressBar progress={dailyProgress} trackColor={colors.surface} />
 
           <Text style={styles.progressMessage}>
             {tasks.length > 0 && completedTasks === tasks.length
@@ -95,10 +144,10 @@ export default function HomeScreen() {
           </Text>
         </View>
 
+        {/* Tasks section */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Today's Tasks</Text>
 
-          {/* NEW: Open the task creation form */}
           <Pressable
             style={styles.addButton}
             onPress={() => setIsModalVisible(true)}
@@ -107,6 +156,7 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
+        {/* Empty state */}
         {tasks.length === 0 && (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>No tasks yet</Text>
@@ -117,6 +167,7 @@ export default function HomeScreen() {
           </View>
         )}
 
+        {/* Tasks grouped by period */}
         {periods.map((period) => {
           const periodTasks = tasks.filter((task) => task.period === period);
 
@@ -144,134 +195,147 @@ export default function HomeScreen() {
         })}
       </ScrollView>
 
-      {/* NEW: Task creation modal */}
+      {/* Add task modal */}
       <AddTaskModal
         visible={isModalVisible}
         onClose={() => setIsModalVisible(false)}
         onAdd={addTask}
       />
-    </View>
+
+      {/* Level celebration */}
+      {showCelebration && (
+        <LevelCelebration onComplete={() => setShowCelebration(false)} />
+      )}
+    </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: dayColors.background,
-  },
+// Dynamic styles based on the active theme
+const createStyles = (colors: typeof dayColors, isNight: boolean) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
 
-  content: {
-    padding: spacing.md,
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.xxl,
-  },
+    loadingContainer: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: colors.background,
+      gap: spacing.md,
+    },
 
-  logo: {
-    fontSize: fontSize.xl,
-    fontWeight: "bold",
-    color: dayColors.primary,
-    marginBottom: spacing.lg,
-  },
+    loadingText: {
+      color: colors.textSecondary,
+      textAlign: "center",
+      fontWeight: "500",
+    },
 
-  title: {
-    fontSize: fontSize.xl,
-    fontWeight: "bold",
-    color: dayColors.text,
-    marginBottom: spacing.md,
-  },
+    content: {
+      padding: spacing.md,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.xxl,
+    },
 
-  subtitle: {
-    fontSize: fontSize.sm,
-    color: dayColors.textSecondary,
-    marginTop: spacing.xs,
-    marginBottom: spacing.lg,
-  },
+    title: {
+      fontSize: fontSize.xl,
+      fontWeight: "bold",
+      color: colors.text,
+      marginBottom: spacing.md,
+    },
 
-  progressCard: {
-    backgroundColor: dayColors.secondary,
-    borderRadius: radius.xl,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-    gap: spacing.sm,
-  },
+    // Daily progress card
+    progressCard: {
+      backgroundColor: colors.secondary,
+      borderRadius: radius.xl,
+      padding: spacing.md,
+      marginBottom: spacing.lg,
+      gap: spacing.sm,
+    },
 
-  progressHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
+    progressHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
 
-  progressTitle: {
-    fontSize: fontSize.sm,
-    fontWeight: "600",
-    color: dayColors.primary,
-  },
+    progressTitle: {
+      fontSize: fontSize.sm,
+      fontWeight: "600",
+      color: isNight ? colors.text : colors.primary,
+    },
 
-  progressCount: {
-    fontSize: fontSize.lg,
-    fontWeight: "bold",
-    color: dayColors.primary,
-  },
+    progressCount: {
+      fontSize: fontSize.lg,
+      fontWeight: "bold",
+      color: isNight ? colors.text : colors.primary,
+    },
 
-  progressMessage: {
-    fontSize: fontSize.xs,
-    color: dayColors.primary,
-  },
+    progressMessage: {
+      fontSize: fontSize.xs,
+      fontWeight: "500",
+      color: isNight ? colors.text : colors.primary,
+    },
 
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: spacing.md,
-  },
+    // Tasks section
+    sectionHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: spacing.md,
+    },
 
-  sectionTitle: {
-    fontSize: fontSize.md,
-    fontWeight: "bold",
-    color: dayColors.text,
-  },
+    sectionTitle: {
+      fontSize: fontSize.md,
+      fontWeight: "bold",
+      color: colors.text,
+    },
 
-  addButton: {
-    backgroundColor: dayColors.primary,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-  },
+    // Add task button
+    addButton: {
+      backgroundColor: colors.primary,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.md,
+    },
 
-  addButtonText: {
-    color: "#FFFFFF",
-    fontSize: fontSize.xs,
-    fontWeight: "600",
-  },
+    addButtonText: {
+      color: isNight ? colors.background : "#FFFFFF",
+      fontSize: fontSize.xs,
+      fontWeight: "600",
+    },
 
-  periodSection: {
-    marginBottom: spacing.md,
-  },
+    // Task periods
+    periodSection: {
+      marginBottom: spacing.md,
+    },
 
-  periodTitle: {
-    fontSize: fontSize.sm,
-    fontWeight: "600",
-    color: dayColors.primary,
-    marginBottom: spacing.sm,
-  },
+    periodTitle: {
+      fontSize: fontSize.sm,
+      fontWeight: "600",
+      color: colors.primary,
+      marginBottom: spacing.sm,
+    },
 
-  emptyCard: {
-    backgroundColor: dayColors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    alignItems: "center",
-    gap: spacing.sm,
-  },
+    // Empty state
+    emptyCard: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.lg,
+      padding: spacing.lg,
+      alignItems: "center",
+      gap: spacing.sm,
+    },
 
-  emptyTitle: {
-    fontSize: fontSize.md,
-    fontWeight: "600",
-    color: dayColors.text,
-  },
+    emptyTitle: {
+      fontSize: fontSize.md,
+      fontWeight: "600",
+      color: colors.text,
+    },
 
-  emptyMessage: {
-    fontSize: fontSize.sm,
-    color: dayColors.textSecondary,
-    textAlign: "center",
-  },
-});
+    emptyMessage: {
+      fontSize: fontSize.sm,
+      color: colors.textSecondary,
+      textAlign: "center",
+    },
+  });

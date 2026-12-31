@@ -3,7 +3,7 @@ export const dayColors = {
   background: "#F6F1EB",
   surface: "#FFFFFF",
 
-  primary: "#785B88",
+  primary: "#65477D",
   secondary: "#E8DCEB",
   accent: "#B59BC9",
 
@@ -11,11 +11,11 @@ export const dayColors = {
   blush: "#F3D6CE",
   sky: "#D6E6ED",
 
-  text: "#302B40",
-  textSecondary: "#797181",
+  text: "#292530",
+  textSecondary: "#595160",
 
-  success: "#54865C",
-  danger: "#B85C6B",
+  success: "#3E7047",
+  danger: "#A34455",
   border: "#E8DCEB",
 };
 

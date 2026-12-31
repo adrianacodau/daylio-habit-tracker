@@ -1,18 +1,20 @@
 import { useState } from "react";
 
 import {
-    Modal,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 import type { TaskPeriod } from "../types/task";
 
 import { dayColors, fontSize, radius, spacing } from "../constants/daylioTheme";
+
+import { useTheme } from "../context/ThemeContext";
 
 interface AddTaskModalProps {
   visible: boolean;
@@ -40,6 +42,11 @@ export default function AddTaskModal({
   onClose,
   onAdd,
 }: AddTaskModalProps) {
+  // Active application theme
+  const { colors, isNight } = useTheme();
+
+  const styles = createStyles(colors, isNight);
+
   const [title, setTitle] = useState("");
   const [icon, setIcon] = useState("📝");
 
@@ -109,6 +116,7 @@ export default function AddTaskModal({
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
+            {/* Header */}
             <View style={styles.header}>
               <Text style={styles.title}>New task</Text>
 
@@ -125,7 +133,9 @@ export default function AddTaskModal({
             <TextInput
               style={styles.input}
               placeholder="e.g. Study for exam"
-              placeholderTextColor={dayColors.textSecondary}
+              placeholderTextColor={colors.textSecondary}
+              selectionColor={colors.primary}
+              keyboardAppearance={isNight ? "dark" : "light"}
               value={title}
               onChangeText={setTitle}
               maxLength={100}
@@ -172,7 +182,14 @@ export default function AddTaskModal({
                 >
                   <Text style={styles.iconText}>{periodIcons[item]}</Text>
 
-                  <Text style={styles.periodText}>{item}</Text>
+                  <Text
+                    style={[
+                      styles.periodText,
+                      period === item && styles.selectedPeriodText,
+                    ]}
+                  >
+                    {item}
+                  </Text>
                 </Pressable>
               ))}
             </View>
@@ -201,7 +218,9 @@ export default function AddTaskModal({
               <TextInput
                 style={[styles.input, styles.subtaskInput]}
                 placeholder="Add a subtask..."
-                placeholderTextColor={dayColors.textSecondary}
+                placeholderTextColor={colors.textSecondary}
+                selectionColor={colors.primary}
+                keyboardAppearance={isNight ? "dark" : "light"}
                 value={subtaskTitle}
                 onChangeText={setSubtaskTitle}
                 onSubmitEditing={addSubtask}
@@ -230,6 +249,7 @@ export default function AddTaskModal({
               <Text style={styles.createButtonText}>Create task</Text>
             </Pressable>
 
+            {/* Cancel button */}
             <Pressable onPress={handleClose} style={styles.cancelButton}>
               <Text style={styles.cancelText}>Cancel</Text>
             </Pressable>
@@ -240,194 +260,229 @@ export default function AddTaskModal({
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(30, 25, 40, 0.4)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: spacing.md,
-  },
+// Dynamic styles based on the active theme
+const createStyles = (colors: typeof dayColors, isNight: boolean) =>
+  StyleSheet.create({
+    overlay: {
+      flex: 1,
 
-  modal: {
-    width: "100%",
-    maxWidth: 420,
-    maxHeight: "90%",
-    backgroundColor: dayColors.background,
-    borderRadius: radius.xl,
-    padding: spacing.lg,
-  },
+      backgroundColor: isNight
+        ? "rgba(10, 15, 25, 0.75)"
+        : "rgba(30, 25, 40, 0.4)",
 
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
+      justifyContent: "center",
+      alignItems: "center",
+      padding: spacing.md,
+    },
 
-  title: {
-    fontSize: fontSize.xl,
-    fontWeight: "bold",
-    color: dayColors.primary,
-  },
+    modal: {
+      width: "100%",
+      maxWidth: 420,
+      maxHeight: "90%",
 
-  closeIcon: {
-    fontSize: 28,
-    color: dayColors.primary,
-  },
+      backgroundColor: isNight ? "#2C3D50" : colors.background,
 
-  subtitle: {
-    fontSize: fontSize.sm,
-    color: dayColors.textSecondary,
-    marginBottom: spacing.lg,
-  },
+      borderRadius: radius.xl,
+      padding: spacing.lg,
 
-  label: {
-    fontSize: fontSize.sm,
-    fontWeight: "600",
-    color: dayColors.text,
-    marginBottom: spacing.sm,
-    marginTop: spacing.md,
-  },
+      borderWidth: isNight ? 1 : 0,
+      borderColor: isNight ? "#40566D" : colors.border,
+    },
 
-  input: {
-    backgroundColor: dayColors.surface,
-    borderWidth: 1,
-    borderColor: dayColors.border,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    fontSize: fontSize.sm,
-    color: dayColors.text,
-  },
+    header: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
 
-  iconsContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-  },
+    title: {
+      fontSize: fontSize.xl,
+      fontWeight: "bold",
+      color: colors.primary,
+    },
 
-  iconButton: {
-    width: 48,
-    height: 48,
-    backgroundColor: dayColors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: dayColors.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    closeIcon: {
+      fontSize: 28,
+      color: colors.primary,
+    },
 
-  iconText: {
-    fontSize: 22,
-  },
+    subtitle: {
+      fontSize: fontSize.sm,
+      color: colors.textSecondary,
+      marginBottom: spacing.lg,
+    },
 
-  selectedOption: {
-    backgroundColor: dayColors.secondary,
-    borderColor: dayColors.accent,
-  },
+    label: {
+      fontSize: fontSize.sm,
+      fontWeight: "600",
+      color: colors.text,
+      marginBottom: spacing.sm,
+      marginTop: spacing.md,
+    },
 
-  periodContainer: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
+    input: {
+      backgroundColor: isNight ? "#202538" : colors.surface,
 
-  periodButton: {
-    flex: 1,
-    backgroundColor: dayColors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: dayColors.border,
-    paddingVertical: spacing.md,
-    alignItems: "center",
-    gap: spacing.xs,
-  },
+      borderWidth: 1,
 
-  periodText: {
-    fontSize: fontSize.xs,
-    color: dayColors.primary,
-    fontWeight: "500",
-  },
+      borderColor: isNight ? "#40566D" : colors.border,
 
-  subtaskHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
+      borderRadius: radius.md,
+      padding: spacing.md,
+      fontSize: fontSize.sm,
+      color: colors.text,
+    },
 
-  optionalText: {
-    fontSize: fontSize.xs,
-    color: dayColors.textSecondary,
-  },
+    iconsContainer: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: spacing.sm,
+    },
 
-  subtaskRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: dayColors.surface,
-    borderRadius: radius.md,
-    padding: spacing.sm,
-    marginBottom: spacing.sm,
-  },
+    iconButton: {
+      width: 48,
+      height: 48,
 
-  subtaskText: {
-    flex: 1,
-    fontSize: fontSize.sm,
-    color: dayColors.text,
-  },
+      backgroundColor: isNight ? "#3B5065" : colors.surface,
 
-  removeText: {
-    fontSize: 24,
-    color: dayColors.danger,
-    paddingHorizontal: spacing.sm,
-  },
+      borderRadius: radius.md,
+      borderWidth: 1,
 
-  subtaskInputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
+      borderColor: isNight ? "#40566D" : colors.border,
 
-  subtaskInput: {
-    flex: 1,
-  },
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  addSubtaskButton: {
-    backgroundColor: dayColors.secondary,
-    borderRadius: radius.md,
-    width: 44,
-    height: 44,
-    justifyContent: "center",
-    alignItems: "center",
-  },
+    iconText: {
+      fontSize: 22,
+    },
 
-  plusText: {
-    fontSize: 24,
-    color: dayColors.primary,
-  },
+    selectedOption: {
+      backgroundColor: isNight ? "#554F70" : colors.secondary,
 
-  createButton: {
-    backgroundColor: dayColors.primary,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    alignItems: "center",
-    marginTop: spacing.lg,
-  },
+      borderColor: isNight ? "#B59BC9" : colors.accent,
+    },
 
-  disabledButton: {
-    opacity: 0.5,
-  },
+    periodContainer: {
+      flexDirection: "row",
+      gap: spacing.sm,
+    },
 
-  createButtonText: {
-    color: "#FFFFFF",
-    fontSize: fontSize.sm,
-    fontWeight: "600",
-  },
+    periodButton: {
+      flex: 1,
 
-  cancelButton: {
-    alignItems: "center",
-    padding: spacing.md,
-  },
+      backgroundColor: isNight ? "#3B5065" : colors.surface,
 
-  cancelText: {
-    color: dayColors.primary,
-    fontSize: fontSize.sm,
-  },
-});
+      borderRadius: radius.md,
+      borderWidth: 1,
+
+      borderColor: isNight ? "#40566D" : colors.border,
+
+      paddingVertical: spacing.md,
+      alignItems: "center",
+      gap: spacing.xs,
+    },
+
+    periodText: {
+      fontSize: fontSize.xs,
+
+      color: isNight ? colors.text : colors.primary,
+
+      fontWeight: "500",
+    },
+
+    selectedPeriodText: {
+      color: isNight ? colors.text : colors.primary,
+      fontWeight: isNight ? "700" : "500",
+    },
+
+    subtaskHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+
+    optionalText: {
+      fontSize: fontSize.xs,
+      color: colors.textSecondary,
+    },
+
+    subtaskRow: {
+      flexDirection: "row",
+      alignItems: "center",
+
+      backgroundColor: isNight ? "#3B5065" : colors.surface,
+
+      borderRadius: radius.md,
+      padding: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+
+    subtaskText: {
+      flex: 1,
+      fontSize: fontSize.sm,
+      color: colors.text,
+    },
+
+    removeText: {
+      fontSize: 24,
+      color: colors.danger,
+      paddingHorizontal: spacing.sm,
+    },
+
+    subtaskInputRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
+
+    subtaskInput: {
+      flex: 1,
+    },
+
+    addSubtaskButton: {
+      backgroundColor: isNight ? "#3B5065" : colors.secondary,
+
+      borderRadius: radius.md,
+      width: 44,
+      height: 44,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+
+    plusText: {
+      fontSize: 24,
+
+      color: isNight ? "#8EBCD5" : colors.primary,
+    },
+
+    createButton: {
+      backgroundColor: colors.primary,
+      borderRadius: radius.lg,
+      padding: spacing.md,
+      alignItems: "center",
+      marginTop: spacing.lg,
+    },
+
+    disabledButton: {
+      opacity: isNight ? 1 : 0.5,
+      backgroundColor: isNight ? "#9387A8" : colors.primary,
+    },
+
+    createButtonText: {
+      color: isNight ? "#171C2B" : "#FFFFFF",
+      fontSize: fontSize.md,
+      fontWeight: "700",
+    },
+
+    cancelButton: {
+      alignItems: "center",
+      padding: spacing.md,
+    },
+
+    cancelText: {
+      color: colors.primary,
+      fontSize: fontSize.sm,
+    },
+  });

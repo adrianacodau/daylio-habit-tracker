@@ -1,6 +1,10 @@
 import { initialTasks } from "../data/initialTasks";
+
+import type { RewardType } from "../types/game";
 import type { Task, TaskPeriod } from "../types/task";
+
 import { getDatabase } from "./database";
+import { awardRewardInTransaction } from "./gameRepository";
 
 interface TaskRow {
   id: string;
@@ -76,11 +80,22 @@ export async function insertTask(task: Task): Promise<void> {
   });
 }
 
-// Update a task and its subtasks
+// Update a task, its subtasks and game rewards
 export async function updateTask(task: Task): Promise<void> {
   const db = await getDatabase();
 
   await db.withExclusiveTransactionAsync(async (txn) => {
+    // Read the previous task status
+    const previousTask = await txn.getFirstAsync<TaskRow>(
+      "SELECT * FROM tasks WHERE id = ?",
+      task.id,
+    );
+
+    if (!previousTask) {
+      return;
+    }
+
+    // Update task
     await txn.runAsync(
       `UPDATE tasks
        SET title = ?, icon = ?, period = ?, completed = ?
@@ -92,6 +107,7 @@ export async function updateTask(task: Task): Promise<void> {
       task.id,
     );
 
+    // Update subtasks
     for (const subtask of task.subtasks) {
       await txn.runAsync(
         `UPDATE subtasks
@@ -102,6 +118,16 @@ export async function updateTask(task: Task): Promise<void> {
         subtask.id,
         task.id,
       );
+    }
+
+    // Check if the task has just been completed
+    const justCompleted = previousTask.completed === 0 && task.completed;
+
+    if (justCompleted) {
+      const rewardType: RewardType =
+        task.subtasks.length > 0 ? "complex_task" : "task";
+
+      await awardRewardInTransaction(txn, `task-${task.id}`, rewardType);
     }
   });
 }

@@ -4,6 +4,8 @@ import type { Task } from "../types/task";
 
 import { dayColors, fontSize, radius, spacing } from "../constants/daylioTheme";
 
+import { useTheme } from "../context/ThemeContext";
+
 import ProgressBar from "./ProgressBar";
 
 interface TaskCardProps {
@@ -19,6 +21,11 @@ export default function TaskCard({
   onDelete,
   onToggleSubtask,
 }: TaskCardProps) {
+  // Active application theme
+  const { colors, isNight } = useTheme();
+
+  const styles = createStyles(colors, isNight);
+
   const completedSubtasks = task.subtasks.filter(
     (subtask) => subtask.completed,
   ).length;
@@ -28,12 +35,14 @@ export default function TaskCard({
       ? (completedSubtasks / task.subtasks.length) * 100
       : 0;
 
-  const iconBackground =
-    task.period === "Morning"
-      ? dayColors.sky
+  // Icon background based on theme and task period
+  const iconBackground = isNight
+    ? "#3B5065"
+    : task.period === "Morning"
+      ? colors.sky
       : task.period === "Afternoon"
-        ? dayColors.secondary
-        : dayColors.blush;
+        ? colors.secondary
+        : colors.blush;
 
   return (
     <View style={styles.card}>
@@ -56,6 +65,7 @@ export default function TaskCard({
           )}
         </View>
 
+        {/* Complete task */}
         <Pressable
           accessibilityRole="checkbox"
           accessibilityLabel={task.title}
@@ -68,6 +78,7 @@ export default function TaskCard({
           {task.completed && <Text style={styles.checkmark}>✓</Text>}
         </Pressable>
 
+        {/* Delete task */}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Delete ${task.title}`}
@@ -78,9 +89,15 @@ export default function TaskCard({
         </Pressable>
       </View>
 
+      {/* Subtasks */}
       {task.subtasks.length > 0 && (
         <View style={styles.subtaskContainer}>
-          <ProgressBar progress={subtaskProgress} height={5} />
+          <ProgressBar
+            progress={subtaskProgress}
+            height={5}
+            trackColor={isNight ? "#202538" : colors.secondary}
+            fillColor={isNight ? "#8EBCD5" : colors.accent}
+          />
 
           {task.subtasks.map((subtask) => (
             <Pressable
@@ -118,109 +135,119 @@ export default function TaskCard({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: dayColors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    borderWidth: 1,
-    borderColor: dayColors.border,
-  },
+// Dynamic styles based on the active theme
+const createStyles = (colors: typeof dayColors, isNight: boolean) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: isNight ? "#2C3D50" : colors.surface,
 
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
+      borderRadius: radius.lg,
+      padding: spacing.md,
+      marginBottom: spacing.sm,
+      borderWidth: 1,
 
-  iconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+      borderColor: isNight ? "#40566D" : colors.border,
+    },
 
-  icon: {
-    fontSize: fontSize.lg,
-  },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
 
-  taskInfo: {
-    flex: 1,
-  },
+    iconContainer: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.md,
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  title: {
-    fontSize: fontSize.sm,
-    fontWeight: "600",
-    color: dayColors.text,
-  },
+    icon: {
+      fontSize: fontSize.lg,
+    },
 
-  subtitle: {
-    fontSize: fontSize.xs,
-    color: dayColors.textSecondary,
-    marginTop: spacing.xs,
-  },
+    taskInfo: {
+      flex: 1,
+    },
 
-  checkbox: {
-    width: 23,
-    height: 23,
-    borderRadius: radius.round,
-    borderWidth: 2,
-    borderColor: dayColors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    title: {
+      fontSize: fontSize.sm,
+      fontWeight: "600",
+      color: colors.text,
+    },
 
-  checked: {
-    backgroundColor: dayColors.success,
-    borderColor: dayColors.success,
-  },
+    subtitle: {
+      fontSize: fontSize.xs,
+      fontWeight: "500",
+      color: colors.textSecondary,
+      marginTop: spacing.xs,
+    },
 
-  checkmark: {
-    color: "#FFFFFF",
-    fontSize: 12,
-    fontWeight: "bold",
-  },
+    checkbox: {
+      width: 23,
+      height: 23,
+      borderRadius: radius.round,
+      borderWidth: 2,
 
-  deleteButton: {
-    padding: spacing.xs,
-  },
+      borderColor: isNight ? "#8EBCD5" : colors.accent,
 
-  deleteText: {
-    fontSize: 24,
-    color: dayColors.danger,
-  },
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  completedText: {
-    textDecorationLine: "line-through",
-    color: dayColors.textSecondary,
-  },
+    checked: {
+      backgroundColor: colors.success,
+      borderColor: colors.success,
+    },
 
-  subtaskContainer: {
-    marginTop: spacing.md,
-    gap: spacing.md,
-  },
+    checkmark: {
+      color: isNight ? "#202538" : "#FFFFFF",
+      fontSize: 12,
+      fontWeight: "bold",
+    },
 
-  subtaskRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
+    deleteButton: {
+      padding: spacing.xs,
+    },
 
-  subtaskCheckbox: {
-    width: 18,
-    height: 18,
-    borderRadius: radius.round,
-    borderWidth: 1.5,
-    borderColor: dayColors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    deleteText: {
+      fontSize: 24,
+      color: colors.danger,
+    },
 
-  subtaskTitle: {
-    flex: 1,
-    fontSize: fontSize.xs,
-    color: dayColors.text,
-  },
-});
+    completedText: {
+      textDecorationLine: "line-through",
+      color: colors.textSecondary,
+    },
+
+    subtaskContainer: {
+      marginTop: spacing.md,
+      gap: spacing.md,
+    },
+
+    subtaskRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
+
+    subtaskCheckbox: {
+      width: 18,
+      height: 18,
+      borderRadius: radius.round,
+      borderWidth: 1.5,
+
+      borderColor: isNight ? "#8EBCD5" : colors.accent,
+
+      alignItems: "center",
+      justifyContent: "center",
+    },
+
+    subtaskTitle: {
+      flex: 1,
+      fontSize: fontSize.xs,
+      fontWeight: "500",
+      color: colors.text,
+    },
+  });

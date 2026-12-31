@@ -11,7 +11,7 @@ import {
   updateTask,
 } from "../database/taskRepository";
 
-export default function useTasks() {
+export default function useTasks(onTasksChanged?: () => Promise<unknown>) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -47,6 +47,20 @@ export default function useTasks() {
         const savedTasks = await getTasks();
 
         setTasks(savedTasks);
+
+        // Refresh game progress after database changes
+        if (onTasksChanged) {
+          try {
+            await onTasksChanged();
+          } catch (error) {
+            console.error("Error refreshing game progress:", error);
+
+            Alert.alert(
+              "Error",
+              "Changes saved, but game progress could not be refreshed.",
+            );
+          }
+        }
       })
       .catch((error) => {
         console.error("Database operation failed:", error);
