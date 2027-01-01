@@ -12,17 +12,13 @@ import { useTheme } from "../context/ThemeContext";
 
 import type { GameProgress } from "../types/game";
 
+import Construction from "./constructions/Construction";
+
+import { getConstructionProgress } from "../utils/constructionProgress";
+
 interface HomeHeaderProps {
   gameProgress?: GameProgress;
 }
-
-const iglooRows = [
-  { count: 6, x: 158, y: 121, width: 25 },
-  { count: 5, x: 171, y: 98, width: 25 },
-  { count: 4, x: 184, y: 75, width: 25 },
-  { count: 3, x: 197, y: 52, width: 25 },
-  { count: 2, x: 210, y: 29, width: 25 },
-];
 
 const stars = [
   { x: 20, y: 25, r: 1.5 },
@@ -42,19 +38,38 @@ export default function HomeHeader({
 
   const styles = createStyles(colors, isNight);
 
-  const totalIceCubes = GAME_LEVELS[0].requiredIceCubes;
+  // Find the active construction
+  const activeLevel = GAME_LEVELS.find(
+    (level) => level.id === gameProgress.level,
+  );
 
-  const iceCubes = Math.min(gameProgress.totalIceCubesEarned, totalIceCubes);
+  const lastLevel = GAME_LEVELS[GAME_LEVELS.length - 1];
 
-  const progress = iceCubes / totalIceCubes;
+  const allConstructionsCompleted = gameProgress.level > lastLevel.id;
 
-  const totalBlocks = iglooRows.reduce((total, row) => total + row.count, 0);
+  const displayedLevel = activeLevel ?? lastLevel;
 
-  const builtBlocks = Math.floor(progress * totalBlocks);
+  // Calculate construction progress
+  const progress = getConstructionProgress(displayedLevel.id, gameProgress);
 
-  const isIglooCompleted = gameProgress.level > 1;
+  const previousLevel = GAME_LEVELS.find(
+    (level) => level.id === displayedLevel.id - 1,
+  );
 
-  let cubeIndex = 0;
+  const previousCubes = previousLevel?.requiredIceCubes ?? 0;
+
+  const requiredCubes = displayedLevel.requiredIceCubes - previousCubes;
+
+  const earnedCubes = Math.max(
+    0,
+    Math.min(requiredCubes, gameProgress.totalIceCubesEarned - previousCubes),
+  );
+
+  const constructionTitles: Record<string, string> = {
+    igloo: "Build your igloo",
+    greenhouse: "Build your greenhouse",
+    library: "Build your library",
+  };
 
   return (
     <View style={styles.container}>
@@ -164,102 +179,15 @@ export default function HomeHeader({
           fill={isNight ? "#3B5065" : "#E0E5EA"}
         />
 
-        {/* Igloo */}
-        <G transform="translate(30 19)">
-          {/* Rounded igloo outline */}
-          <Path
-            d="M156 143
-               C156 78 187 24 235 24
-               C283 24 314 78 314 143"
-            fill="none"
-            stroke={isNight ? "#708FA9" : "#B2C9D7"}
-            strokeWidth={1.5}
-            strokeDasharray={isIglooCompleted ? undefined : "4 5"}
-          />
-
-          {/* Dynamic ice blocks */}
-          {iglooRows.map((row, rowIndex) => (
-            <G key={`row-${rowIndex}`}>
-              {Array.from({ length: row.count }, (_, i) => {
-                const isBuilt = cubeIndex < builtBlocks;
-
-                cubeIndex++;
-
-                const blockColor = isNight
-                  ? rowIndex % 2 === 0
-                    ? "#49677F"
-                    : "#58758E"
-                  : rowIndex % 2 === 0
-                    ? "#C5E0EC"
-                    : "#D6EAF4";
-
-                return (
-                  <G key={`cube-${rowIndex}-${i}`}>
-                    <Rect
-                      x={row.x + i * 26}
-                      y={row.y}
-                      width={row.width - 2}
-                      height={21}
-                      rx={5}
-                      fill={isBuilt ? blockColor : "none"}
-                      stroke={
-                        isBuilt
-                          ? isNight
-                            ? "#789BB6"
-                            : "#99C5DA"
-                          : isNight
-                            ? "#708FA9"
-                            : "#B2C9D7"
-                      }
-                      strokeWidth={1}
-                      strokeDasharray={isBuilt ? undefined : "4 4"}
-                    />
-
-                    {isBuilt && (
-                      <Path
-                        d={`M${row.x + i * 26 + 5} ${row.y + 10}
-                              L${row.x + i * 26 + 5} ${row.y + 5}
-                              L${row.x + i * 26 + 12} ${row.y + 5}`}
-                        stroke={isNight ? "#9CB6CE" : "#FFFFFF"}
-                        strokeWidth={1.5}
-                        strokeLinecap="round"
-                        fill="none"
-                        opacity={0.8}
-                      />
-                    )}
-                  </G>
-                );
-              })}
-            </G>
-          ))}
-
-          {/* Warm light in Night Mode */}
-          {isNight && isIglooCompleted && (
-            <Ellipse
-              cx={236}
-              cy={143}
-              rx={35}
-              ry={9}
-              fill="#E2B780"
-              opacity={0.2}
-            />
-          )}
-
-          {/* Igloo entrance */}
-          <Path
-            d="M219 143 L219 124
-               Q219 106 236 106
-               Q253 106 253 124
-               L253 143 Z"
-            fill={
-              isNight ? (isIglooCompleted ? "#E2B780" : "#49677F") : "#A9C6D8"
-            }
-            fillOpacity={isIglooCompleted ? 0.9 : 0.35}
-            stroke={isNight && isIglooCompleted ? "#F3D69B" : "#8EADBF"}
-            strokeWidth={1.5}
-            strokeDasharray={isIglooCompleted ? undefined : "4 4"}
-          />
-        </G>
+        {/* Active construction */}
+        <Construction
+          construction={displayedLevel.construction}
+          progress={progress}
+          isNight={isNight}
+          x={186}
+          y={43}
+          scale={1}
+        />
 
         {/* Penguin - unchanged in both modes */}
         <G transform="translate(-27 0) scale(1.2)">
@@ -293,7 +221,6 @@ export default function HomeHeader({
 
           {/* Eye highlights */}
           <Circle cx={86} cy={57} r={1} fill="#FFFFFF" />
-
           <Circle cx={106} cy={57} r={1} fill="#FFFFFF" />
 
           {/* Blush */}
@@ -359,14 +286,17 @@ export default function HomeHeader({
         />
       </Svg>
 
-      {/* Igloo progress */}
+      {/* Construction progress */}
       <View style={styles.progressHeader}>
         <Text style={styles.progressTitle}>
-          {isIglooCompleted ? "Your igloo is complete!" : "Build your igloo"}
+          {allConstructionsCompleted
+            ? "Arctic world completed!"
+            : (constructionTitles[displayedLevel.construction] ??
+              displayedLevel.name)}
         </Text>
 
         <Text style={styles.progressCount}>
-          {iceCubes}/{totalIceCubes} ice cubes
+          {earnedCubes}/{requiredCubes} ice cubes
         </Text>
       </View>
 
@@ -374,16 +304,23 @@ export default function HomeHeader({
         <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
       </View>
 
-      {/* Level completed message */}
-      {isIglooCompleted && (
+      {/* Construction name and percentage */}
+      <View style={styles.constructionInfo}>
+        <Text style={styles.constructionName}>{displayedLevel.name}</Text>
+
+        <Text style={styles.progressCount}>{Math.floor(progress * 100)}%</Text>
+      </View>
+
+      {/* All constructions completed */}
+      {allConstructionsCompleted && (
         <View style={styles.completedCard}>
-          <Text style={styles.completedTitle}>🎉 Igloo completed!</Text>
+          <Text style={styles.completedTitle}>🎉 Amazing work!</Text>
 
           <Text style={styles.completedMessage}>
-            Your Arctic adventure has just begun.
+            You have completed all available Arctic constructions.
           </Text>
 
-          <Text style={styles.unlockedText}>Level 2 unlocked!</Text>
+          <Text style={styles.unlockedText}>More adventures coming soon!</Text>
         </View>
       )}
     </View>
@@ -417,7 +354,6 @@ const createStyles = (colors: typeof dayColors, isNight: boolean) =>
       marginBottom: spacing.sm,
     },
 
-    // Day and Night selector
     themeSelector: {
       flexDirection: "row",
       alignItems: "center",
@@ -439,7 +375,6 @@ const createStyles = (colors: typeof dayColors, isNight: boolean) =>
       backgroundColor: colors.surface,
     },
 
-    // Player statistics
     statsContainer: {
       flexDirection: "row",
       alignItems: "center",
@@ -474,7 +409,6 @@ const createStyles = (colors: typeof dayColors, isNight: boolean) =>
       backgroundColor: colors.secondary,
     },
 
-    // Igloo progress
     progressHeader: {
       flexDirection: "row",
       justifyContent: "space-between",
@@ -508,7 +442,19 @@ const createStyles = (colors: typeof dayColors, isNight: boolean) =>
       borderRadius: radius.md,
     },
 
-    // Level completed card
+    constructionInfo: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginTop: 6,
+    },
+
+    constructionName: {
+      fontSize: 12,
+      fontWeight: "500",
+      color: colors.textSecondary,
+    },
+
     completedCard: {
       backgroundColor: isNight ? colors.sage : "#E2EBDD",
       borderRadius: radius.lg,

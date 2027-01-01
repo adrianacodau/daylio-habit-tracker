@@ -1,12 +1,23 @@
-import Svg, { Circle, Ellipse, Path, Rect } from "react-native-svg";
+import Svg, { Circle, Ellipse, G, Path, Rect } from "react-native-svg";
 
 interface PenguinProps {
   size?: number;
 }
 
-export default function Penguin({ size = 48 }: PenguinProps) {
+interface PenguinDrawingProps {
+  x?: number;
+  y?: number;
+  scale?: number;
+}
+
+// Reusable penguin drawing
+export function PenguinDrawing({
+  x = 0,
+  y = 0,
+  scale = 1,
+}: PenguinDrawingProps) {
   return (
-    <Svg width={size} height={size} viewBox="42 0 106 140">
+    <G transform={`translate(${x} ${y}) scale(${scale})`}>
       {/* Feet */}
       <Ellipse cx={79} cy={128} rx={15} ry={7} fill="#E8B477" />
       <Ellipse cx={111} cy={128} rx={15} ry={7} fill="#E8B477" />
@@ -73,6 +84,15 @@ export default function Penguin({ size = 48 }: PenguinProps) {
         stroke="#C88EA5"
         strokeWidth={1.5}
       />
+    </G>
+  );
+}
+
+// Standalone penguin component
+export default function Penguin({ size = 48 }: PenguinProps) {
+  return (
+    <Svg width={size} height={size} viewBox="42 0 106 140">
+      <PenguinDrawing />
     </Svg>
   );
 }

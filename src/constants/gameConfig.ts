@@ -48,6 +48,24 @@ export const GAME_LEVELS: GameLevel[] = [
     requiredXP: 40,
     construction: "igloo",
   },
+
+  {
+    id: 2,
+    name: "Arctic Greenhouse",
+    description: "Grow your own plants in the Arctic.",
+    requiredIceCubes: 60,
+    requiredXP: 120,
+    construction: "greenhouse",
+  },
+
+  {
+    id: 3,
+    name: "Arctic Library",
+    description: "Build a cozy place for reading and learning.",
+    requiredIceCubes: 120,
+    requiredXP: 240,
+    construction: "library",
+  },
 ];
 
 // Initial player progress

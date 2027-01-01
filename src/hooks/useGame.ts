@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Alert } from "react-native";
+
+import { useFocusEffect } from "expo-router";
 
 import { awardReward, getGameProgress } from "../database/gameRepository";
 
@@ -19,22 +21,38 @@ export default function useGame() {
     return savedProgress;
   }, []);
 
-  // Load progress when the application starts
-  useEffect(() => {
-    const loadProgress = async () => {
-      try {
-        await refreshGameProgress();
-      } catch (error) {
-        console.error("Error loading game progress:", error);
+  // Refresh progress whenever the screen becomes active
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
 
-        Alert.alert("Error", "Could not load your game progress.");
-      } finally {
-        setIsLoading(false);
-      }
-    };
+      const loadProgress = async () => {
+        try {
+          const savedProgress = await getGameProgress();
 
-    loadProgress();
-  }, [refreshGameProgress]);
+          if (isActive) {
+            setGameProgress(savedProgress);
+          }
+        } catch (error) {
+          console.error("Error loading game progress:", error);
+
+          if (isActive) {
+            Alert.alert("Error", "Could not load your game progress.");
+          }
+        } finally {
+          if (isActive) {
+            setIsLoading(false);
+          }
+        }
+      };
+
+      loadProgress();
+
+      return () => {
+        isActive = false;
+      };
+    }, []),
+  );
 
   // Grant rewards and refresh player progress
   const earnReward = async (
